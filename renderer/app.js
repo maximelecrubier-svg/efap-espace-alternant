@@ -203,11 +203,12 @@ const I = {
   work:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>',
   news:'<path d="M4 5h13v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM17 9h3v10a2 2 0 0 1-2 2"/><path d="M8 9h5M8 13h5M8 17h3"/>',
   link:'<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
+  spark:'<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
   gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3.6 14H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 7a1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
 };
 const VIEWS = [
   ['accueil','Accueil','home'], ['planning','Planning','cal'], ['cours','Mes cours','book'],
-  ['devoirs','Devoirs & notes','task'], ['mails','Mails','mail'], ['notes','Prise de notes','note'],
+  ['devoirs','Devoirs & notes','task'], ['mails','Mails','mail'], ['assistant','Assistant IA','spark'], ['notes','Prise de notes','note'],
   ['entreprise','Espace entreprise','work'], ['actu','Actualités','news'], ['liens','Liens rapides','link'],
   ['reglages','Réglages','gear'],
 ];
@@ -579,6 +580,61 @@ R.mails = () => {
 function openWeb(id){ const m = S.mails.find(x=>x.id===id); if (m?.web) window.open(m.web, '_blank'); else toast('Connecte Outlook pour répondre'); }
 function mailToTask(id){ const m = S.mails.find(x=>x.id===id); S.devoirs.push({id:uid(), titre:m.objet, coursId:S.courses[0]?.id||'', type:'Rendu', date:addDays(7), fait:false}); save(); renderNav(); toast('Ajouté aux devoirs (à J+7, modifiable)'); }
 function mailToNote(id){ const m = S.mails.find(x=>x.id===id); const n = {id:uid(), titre:m.objet, coursId:'', contenu:`De : ${m.de}\n\n${m.corps}`, maj:Date.now()}; S.notes.unshift(n); save(); go('notes',{note:n.id}); toast('Mail enregistré en note'); }
+
+/* ---------- Assistant IA (Work IQ) ---------- */
+const SUGGESTIONS = [
+  'Qu’est-ce que je dois rendre ou préparer cette semaine ?',
+  'Résume mes mails importants des 3 derniers jours',
+  'Quelles réunions ai-je demain, et que dois-je préparer ?',
+  'Prépare les points à aborder avec mon tuteur cette semaine',
+  'Retrouve les derniers documents partagés par mes professeurs',
+];
+function md(t){
+  return esc(t).replace(/\[\^?\d+\^?\]/g,'')
+    .replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')
+    .replace(/^#{1,4}\s*(.+)$/gm,'<b>$1</b>')
+    .replace(/^\s*[-*]\s+(.+)$/gm,'• $1')
+    .replace(/\n/g,'<br>');
+}
+R.assistant = () => {
+  S.assistant = S.assistant || {id:null, messages:[]};
+  const A = S.assistant;
+  return `
+  <h1>Assistant IA</h1>
+  <p class="lead">Pose une question sur tes mails, ton agenda, tes fichiers et Teams. Réponses par Microsoft Work IQ.</p>
+  ${!S.ms.connected ? `<div class="banner"><div>Connecte d'abord ton compte EFAP (Microsoft) pour utiliser l'assistant.</div><button class="btn sm" onclick="msConnect()">Se connecter</button></div>` : ''}
+  <div class="card chat">
+    <div class="chat-log" id="chatLog">
+      ${A.messages.length ? A.messages.map(m => `<div class="msg ${m.role}">${m.role==='ia' ? md(m.text) : esc(m.text)}
+        ${m.sources?.length ? `<div class="srcs">${m.sources.map(x => `<button class="tag" onclick="efap.app.openExternal('${esc(x.url)}')">${esc(x.titre)}</button>`).join('')}</div>` : ''}</div>`).join('')
+        : `<div class="chat-empty"><div class="serif" style="font-family:var(--serif);font-size:24px;margin-bottom:12px">Que veux-tu savoir ?</div>
+           <div class="sugg">${SUGGESTIONS.map((q,i) => `<button onclick="askIA(SUGGESTIONS[${i}])">${esc(q)}</button>`).join('')}</div></div>`}
+      ${ctx.iaLoading ? `<div class="msg ia"><span class="dots"><i></i><i></i><i></i></span></div>` : ''}
+    </div>
+    <div class="chat-in">
+      <textarea id="iaQ" rows="1" placeholder="Écris ta question…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();askIA(this.value)}"></textarea>
+      <button class="btn" onclick="askIA(document.getElementById('iaQ').value)" ${ctx.iaLoading?'disabled':''}>Envoyer</button>
+      ${A.messages.length ? `<button class="btn ghost" onclick="S.assistant={id:null,messages:[]};save();render()">Nouvelle conversation</button>` : ''}
+    </div>
+  </div>
+  <p class="muted" style="font-size:12px;margin-top:10px">Les réponses sont générées par l'IA et peuvent contenir des erreurs. L'assistant ne voit que ce à quoi ton compte a déjà accès.</p>`;
+};
+after.assistant = () => { const l = document.getElementById('chatLog'); if (l) l.scrollTop = l.scrollHeight; document.getElementById('iaQ')?.focus(); };
+async function askIA(q){
+  q = (q||'').trim(); if (!q || ctx.iaLoading) return;
+  if (!S.ms.connected){ if (!(await msConnect())) return; }
+  S.assistant = S.assistant || {id:null, messages:[]};
+  S.assistant.messages.push({role:'moi', text:q}); ctx.iaLoading = true; render();
+  try {
+    const r = await efap.workiq.ask(q, S.assistant.id);
+    S.assistant.id = r.conversationId;
+    S.assistant.messages.push({role:'ia', text:r.reponse, sources:r.sources});
+  } catch(e){
+    S.assistant.messages.push({role:'ia', text:'⚠️ ' + cleanErr(e)});
+  }
+  S.assistant.messages = S.assistant.messages.slice(-40);
+  ctx.iaLoading = false; save(); if (current === 'assistant') render();
+}
 
 /* ---------- Prise de notes ---------- */
 R.notes = () => {

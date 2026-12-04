@@ -29,6 +29,9 @@ contextBridge.exposeInMainWorld('efap', {
     installUpdate: () => call('app:installUpdate'),
     onUpdate: (cb) => ipcRenderer.on('update', (_e, info) => cb(info)),
   },
+  workiq: {
+    ask: (question, conversationId) => call('workiq:ask', { question, conversationId }),
+  },
   edt: {
     sync: (url) => call('edt:sync', url),
   },

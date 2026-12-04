@@ -355,6 +355,60 @@ ipcMain.handle('ms:sync', async (_e, { interactive }) => {
   };
 });
 
+/* ---------------- Work IQ (assistant IA Microsoft 365) ----------------
+   Pose des questions en langage naturel sur les mails, l'agenda, les fichiers et Teams de l'étudiant.
+   Prérequis côté école : Work IQ activé par un admin + consentement WorkIQAgent.Ask + licence Copilot
+   ou facturation à l'usage (crédits Copilot). Voir GUIDE-DEVELOPPEUR.md. */
+const WORKIQ = 'https://workiq.svc.cloud.microsoft/rest';
+const WORKIQ_SCOPES = ['api://workiq.svc.cloud.microsoft/WorkIQAgent.Ask'];
+
+async function getWorkIqToken() {
+  const p = getPca();
+  const [account] = await p.getTokenCache().getAllAccounts();
+  if (account) {
+    try { return (await p.acquireTokenSilent({ account, scopes: WORKIQ_SCOPES })).accessToken; } catch { /* consentement à demander */ }
+  }
+  const r = await p.acquireTokenInteractive({
+    scopes: WORKIQ_SCOPES,
+    openBrowser: async (url) => { await shell.openExternal(url); },
+    successTemplate: PAGE_OK, errorTemplate: PAGE_KO,
+  });
+  showWindow();
+  return r.accessToken;
+}
+
+async function workiq(token, pathname, body) {
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 90000);
+  try {
+    const r = await fetch(WORKIQ + pathname, {
+      method: 'POST', signal: ctrl.signal,
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {}),
+    });
+    if (r.status === 401) throw new Error('Work IQ a refusé la connexion (jeton invalide). Déconnecte-toi puis reconnecte-toi.');
+    if (r.status === 403) throw new Error('Work IQ n’est pas activé pour ton compte. Ton école doit activer Work IQ (licence Copilot ou crédits Copilot).');
+    if (!r.ok) throw new Error(`Work IQ ${r.status} : ${(await r.text()).slice(0, 200)}`);
+    return r.json();
+  } catch (e) {
+    if (e.name === 'AbortError') throw new Error('Work IQ met trop de temps à répondre. Réessaie avec une question plus simple.');
+    throw e;
+  } finally { clearTimeout(t); }
+}
+
+ipcMain.handle('workiq:ask', async (_e, { question, conversationId }) => {
+  const token = await getWorkIqToken();
+  let id = conversationId;
+  if (!id) id = (await workiq(token, '/conversations', {})).id;
+  const res = await workiq(token, `/conversations/${encodeURIComponent(id)}/chat`, {
+    message: { text: String(question).slice(0, 4000) },
+    locationHint: { timeZone: 'Europe/Paris' },
+  });
+  const msgs = res.messages || [];
+  const reply = msgs[msgs.length - 1] || {};
+  const sources = (reply.attributions || []).map((a) => ({ titre: a.providerDisplayName || a.seeMoreWebUrl || 'Source', url: a.seeMoreWebUrl || '' })).filter((a) => a.url).slice(0, 6);
+  return { conversationId: id, reponse: reply.text || '(pas de réponse)', sources };
+});
+
 ipcMain.handle('ms:logout', async () => {
   try {
     const p = getPca();

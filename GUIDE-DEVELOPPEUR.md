@@ -20,6 +20,8 @@ Une seule inscription sert à tous les étudiants.
    - URI de redirection : **Client public/natif (mobile et bureau)** → `http://localhost`
 3. *Autorisations des API → Ajouter → Microsoft Graph → Autorisations déléguées* :
    `User.Read`, `Mail.Read`, `Calendars.Read`
+   Pour l'**assistant IA (Work IQ)** : *Ajouter une autorisation → API utilisées par mon organisation*,
+   cherche **Work IQ** → *Autorisations déléguées* → **WorkIQAgent.Ask**.
 4. *Vue d'ensemble* : copie l'**ID d'application (client)**.
 5. Dans `main.js`, remplace la valeur de `CLIENT_ID` :
    ```js
@@ -87,6 +89,19 @@ GitHub reconstruit et publie les installateurs tout seul, en 3 à 5 minutes. Ens
   (un bandeau propose aussi « Redémarrer et mettre à jour »).
 - **Mac** : un bandeau « Nouvelle version disponible » apparaît, avec un bouton de téléchargement.
   La mise à jour 100 % automatique sur Mac demande une app signée (compte Apple Developer, 99 $ par an).
+
+## Assistant IA (Work IQ)
+
+L'onglet « Assistant IA » interroge Microsoft Work IQ : l'étudiant pose une question
+(« Qu'est-ce que je dois rendre cette semaine ? ») et obtient une réponse construite à partir de
+ses mails, de son agenda, de ses fichiers et de Teams. Pour que ça marche, il faut **côté école** :
+- un administrateur qui active Work IQ dans le tenant de l'école et donne son consentement à
+  la permission `WorkIQAgent.Ask` pour ton application ;
+- une licence Microsoft 365 Copilot pour les étudiants, **ou** la facturation à l'usage
+  (crédits Copilot) activée par l'école. Work IQ est payant : c'est l'école qui paie.
+
+Sans ça, l'assistant affiche un message clair (« Work IQ n'est pas activé pour ton compte ») et
+le reste de l'app fonctionne normalement. C'est un bon argument « premium » à vendre aux écoles.
 
 ## Emploi du temps (Pronote Campus)
 
