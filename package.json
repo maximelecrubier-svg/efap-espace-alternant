@@ -81,7 +81,8 @@
       {
         "provider": "github",
         "owner": "maximelecrubier-svg",
-        "repo": "efap-espace-alternant"
+        "repo": "efap-espace-alternant",
+        "releaseType": "release"
       }
     ]
   }

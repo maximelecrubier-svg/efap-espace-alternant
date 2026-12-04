@@ -79,7 +79,7 @@ https://maximelecrubier-svg.github.io/efap-espace-alternant/
 ## Publier une mise à jour
 
 1. Change `"version"` dans `package.json` (par exemple `1.0.1`).
-2. `git commit -am "1.0.1" && git tag v1.0.1 && git push && git push --tags`
+2. `git commit -am "1.0.1" && git push` (la publication démarre toute seule)
 
 Les applications déjà installées chez les étudiants se mettent à jour **toutes seules**.
 

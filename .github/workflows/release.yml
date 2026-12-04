@@ -1,9 +1,11 @@
 # Construit les installateurs Windows et Mac et les publie sur GitHub Releases
-# Se déclenche quand tu pousses un tag de version : git tag v1.0.0 && git push --tags
+# Se déclenche quand la version change dans package.json (ou à la main depuis l'onglet Actions)
 name: Publier une version
 
 on:
   push:
+    branches: [main]
+    paths: ['package.json']
     tags: ['v*']
   workflow_dispatch:
 
