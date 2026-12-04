@@ -127,6 +127,7 @@ function onboarding(step=1){
       <div class="form"><label>Début de l'alternance<input class="field" type="date" id="oDeb" value="${r.debut}"></label>
         <label>Semaines école<input class="field" type="number" min="1" id="oEc" value="${r.ecole}"></label>
         <label>Semaines entreprise<input class="field" type="number" min="1" id="oEn" value="${r.entreprise}"></label></div>
+      <div class="form"><label>Lien iCal de ton emploi du temps (facultatif)<input class="field" id="oEdt" placeholder="Pronote Campus → Emploi du temps → iCal → Copier l'adresse"></label></div>
       <div class="form"><label>Entreprise<input class="field" id="oEnt" value="${esc(E.nom)}"></label><label>Poste<input class="field" id="oPoste" value="${esc(E.poste)}"></label></div>
       <div class="form"><label>Tuteur<input class="field" id="oTut" value="${esc(E.tuteur)}"></label><label>Email du tuteur<input class="field" id="oMail" value="${esc(E.email)}"></label></div>
       <button class="btn" style="margin-top:8px;padding:12px 22px" onclick="onbFinish()">C'est parti →</button>
@@ -143,6 +144,7 @@ function onbFinish(){
   Object.assign(S.entreprise, {nom:v('oEnt'), poste:v('oPoste'), tuteur:v('oTut'), email:v('oMail')});
   S.onboarded = true; save();
   document.getElementById('onb')?.remove(); go('accueil');
+  if (v('oEdt')) edtSave(v('oEdt'));
   toast('Ton espace est prêt. Ajoute tes matières dans « Mes cours »');
 }
 // Sauvegarde sur le disque (fichier donnees.json de l'application), regroupée toutes les 300 ms
@@ -229,7 +231,7 @@ function renderNav(){
   pill.className = 'pill' + (wt === 'ecole' ? ' dark' : '');
 }
 function go(v, extra={}){ current = v; ctx = {...ctx, ...extra}; render(); window.scrollTo(0,0); }
-function render(){ renderNav(); document.getElementById('view').innerHTML = R[current](); after[current]?.(); }
+function render(){ renderNav(); document.getElementById('view').innerHTML = updateBanner() + R[current](); after[current]?.(); }
 
 document.getElementById('today').textContent = today.toLocaleDateString('fr-FR', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
 
@@ -241,7 +243,11 @@ const R = {}, after = {};
 /* ---------- Accueil ---------- */
 R.accueil = () => {
   const jour = (today.getDay()+6)%7;
-  const cours = jour < 5 && weekType(today)==='ecole' ? S.planning.filter(p => p.jour===jour).sort((a,b)=>a.debut.localeCompare(b.debut)) : [];
+  const hmT = iso => new Date(iso).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+  const edtToday = (S.edt?.events||[]).filter(e => !e.allDay && isoLocal(new Date(e.debut)) === isoLocal(today));
+  const cours = edtToday.length
+    ? edtToday.map(e => ({debut:hmT(e.debut), fin:hmT(e.fin), titre:e.titre, salle:e.lieu||''}))
+    : (jour < 5 && weekType(today)==='ecole' ? S.planning.filter(p => p.jour===jour).sort((a,b)=>a.debut.localeCompare(b.debut)) : []);
   const dev = S.devoirs.filter(d => !d.fait && daysLeft(d.date) >= 0).sort((a,b) => a.date.localeCompare(b.date));
   const unread = S.mails.filter(m => !m.lu);
   const moy = moyenneGenerale();
@@ -260,7 +266,7 @@ R.accueil = () => {
   <div class="grid g3" style="margin-top:20px">
     <div class="card">
       <div class="card-h"><h2>Aujourd'hui</h2><button class="link" onclick="go('planning')">Planning</button></div>
-      ${cours.length ? cours.map(c => `<div class="row"><div class="time">${c.debut} – ${c.fin}</div><div class="grow"><div class="t">${esc(course(c.coursId).nom)}</div><div class="s">${esc(c.salle)} · ${esc(course(c.coursId).prof||'')}</div></div></div>`).join('')
+      ${cours.length ? cours.map(c => `<div class="row"><div class="time">${c.debut} – ${c.fin}</div><div class="grow"><div class="t">${esc(c.titre || course(c.coursId).nom)}</div><div class="s">${esc(c.salle)}${c.coursId ? ' · ' + esc(course(c.coursId).prof||'') : ''}</div></div></div>`).join('')
         : `<div class="empty">${weekType(today)==='ent' ? 'Semaine entreprise : pas de cours. Bonne journée chez ' + esc(S.entreprise.nom) + ' !' : 'Aucun cours aujourd\u2019hui.'}</div>`}
     </div>
     <div class="card">
@@ -298,14 +304,20 @@ R.planning = () => {
   const hm = d => `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
   const olWeek = (S.agenda||[]).filter(a => !a.allDay).map(a => ({...a, d:new Date(a.debut), f:new Date(a.fin)}))
     .filter(a => mondayOf(a.d).getTime() === mon.getTime() && a.d.getDay()>=1 && a.d.getDay()<=5);
-  const showGrid = wt==='ecole' || olWeek.length;
+  const edtWeek = (S.edt?.events||[]).filter(a => !a.allDay).map(a => ({...a, d:new Date(a.debut), f:new Date(a.fin)}))
+    .filter(a => mondayOf(a.d).getTime() === mon.getTime() && a.d.getDay()>=1 && a.d.getDay()<=5);
+  const showGrid = wt==='ecole' || olWeek.length || edtWeek.length;
   const clampMin = m => Math.max(0, Math.min((H1-H0)*60, m - H0*60));
   const cols = days.map((d,i) => {
-    const evs = wt==='ecole' ? S.planning.filter(p => p.jour===i) : [];
+    const evs = wt==='ecole' && !edtWeek.length ? S.planning.filter(p => p.jour===i) : [];
     const ol = olWeek.filter(a => a.d.getDay()-1 === i);
+    const ed = edtWeek.filter(a => a.d.getDay()-1 === i);
     return `<div class="col">${hours.replace(/>\d+h</g,'><')}${evs.map((e,k) => {
       const top = (toMin(e.debut) - H0*60)/60*PX, h = (toMin(e.fin)-toMin(e.debut))/60*PX;
       return `<div class="ev ${k%2?'alt':''}" style="top:${top}px;height:${h-4}px" title="Supprimer ?" onclick="delPlan('${e.id}')"><b>${esc(course(e.coursId).nom)}</b>${e.debut}–${e.fin} · ${esc(e.salle)}</div>`;
+    }).join('')}${ed.map((a,k) => {
+      const t0 = clampMin(a.d.getHours()*60+a.d.getMinutes()), t1 = clampMin(a.f.getHours()*60+a.f.getMinutes());
+      return `<div class="ev ${k%2?'alt':''}" style="top:${t0/60*PX}px;height:${Math.max(22,(t1-t0)/60*PX-4)}px;cursor:default" title="${esc(a.titre)}${a.lieu?' · '+esc(a.lieu):''}"><b>${esc(a.titre)}</b>${hm(a.d)}–${hm(a.f)}${a.lieu?' · '+esc(a.lieu):''}</div>`;
     }).join('')}${ol.map(a => {
       const t0 = clampMin(a.d.getHours()*60+a.d.getMinutes()), t1 = clampMin(a.f.getDate()!==a.d.getDate() ? 24*60 : a.f.getHours()*60+a.f.getMinutes());
       return `<div class="ev ol" style="top:${t0/60*PX}px;height:${Math.max(22,(t1-t0)/60*PX-4)}px" title="${esc(a.titre)}"><b>${esc(a.titre)}</b>${hm(a.d)}–${hm(a.f)}${a.lieu?' · '+esc(a.lieu):''}</div>`;
@@ -338,7 +350,7 @@ R.planning = () => {
         </div>
         <span class="pill ${wt==='ecole'?'dark':''}">${wt==='ecole'?'École':'Entreprise'}</span>
       </div>
-      ${olWeek.length ? `<p class="muted" style="font-size:12px;margin-bottom:8px"><span class="ms-dot on"></span>Les cases hachurées viennent de ton agenda Outlook.</p>` : ''}
+      ${edtWeek.length || olWeek.length ? `<p class="muted" style="font-size:12px;margin-bottom:8px">${edtWeek.length ? '<span class="ms-dot on"></span>Cours synchronisés depuis ton emploi du temps EFAP. ' : ''}${olWeek.length ? 'Les cases hachurées viennent de ton agenda Outlook.' : ''}</p>` : ''}
       ${showGrid ? `<div class="week"><div class="hd"></div>${heads}<div class="hours">${hours}</div>${cols}</div>`
         : `<div class="card" style="text-align:center;padding:60px 20px"><div style="font-family:var(--serif);font-size:26px">Semaine entreprise</div><p class="muted" style="margin-top:6px">Tu es chez ${esc(S.entreprise.nom)} cette semaine. Retrouve tes missions dans l'Espace entreprise.</p><button class="btn" style="margin-top:18px" onclick="go('entreprise')">Voir mes missions</button></div>`}
       <div class="card" style="margin-top:20px">
@@ -742,6 +754,20 @@ R.reglages = () => {
       </div>
     </div>
     <div class="card span2">
+      <div class="card-h"><h2><span class="ms-dot ${S.edt?.url?'on':''}"></span>Emploi du temps EFAP · Pronote Campus</h2>
+        ${S.edt?.url ? `<span class="muted" style="font-size:12px">${(S.edt.events||[]).length} cours · mis à jour ${S.edt.lastSync ? new Date(S.edt.lastSync).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}) : '—'}</span>` : ''}</div>
+      <div class="grid g2">
+        <div>
+          <div class="form" style="flex-direction:column"><label>Lien iCal de ton emploi du temps<input class="field" id="edtUrl" value="${esc(S.edt?.url||'')}" placeholder="https://… ou webcal://…"></label></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn" onclick="edtSave(document.getElementById('edtUrl').value)">Synchroniser</button>
+            ${S.edt?.url ? `<button class="btn ghost" onclick="edtRemove()">Retirer</button>` : ''}
+          </div>
+        </div>
+        <div style="font-size:13px;line-height:1.6">${EDT_AIDE}</div>
+      </div>
+    </div>
+    <div class="card span2">
       <div class="card-h"><h2><span class="ms-dot ${S.ms.connected?'on':''}"></span>Compte Microsoft · Outlook & agenda</h2></div>
       ${S.ms.connected
         ? `<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><div class="grow">Connecté en tant que <b>${esc(S.ms.compte||'')}</b><div class="muted" style="font-size:12px">Dernière mise à jour : ${S.ms.lastSync ? new Date(S.ms.lastSync).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}) : '—'} · synchronisation automatique toutes les 15 min</div></div>
@@ -799,6 +825,40 @@ function agendaCard(){
   const ev = S.agenda.filter(a => new Date(a.fin) >= new Date()).slice(0,6);
   return `<div class="card span3"><div class="card-h"><h2><span class="ms-dot on"></span>Agenda Outlook · 14 prochains jours</h2><button class="link" onclick="msSync(true).catch(e=>toast('Synchronisation impossible'))">Synchroniser</button></div>
     ${ev.map(a => { const d = new Date(a.debut); return `<div class="row"><div class="time" style="width:150px">${d.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})} · ${a.allDay?'Journée':d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</div><div class="grow"><div class="t">${esc(a.titre)}</div><div class="s">${esc(a.lieu)}</div></div></div>`; }).join('') || '<div class="empty">Rien dans ton agenda pour les 14 prochains jours.</div>'}</div>`;
+}
+
+/* ---------- Emploi du temps EFAP (lien iCal Pronote Campus) ---------- */
+const EDT_AIDE = `<b>Où trouver ton lien ?</b>
+  <ol style="padding-left:18px;margin-top:6px" class="muted">
+    <li>Connecte-toi à <b>Pronote Campus</b> (espace web de l'EFAP).</li>
+    <li>Va dans <b>Emploi du temps</b>, puis clique sur l'icône <b>iCal</b> en haut à droite.</li>
+    <li>Choisis <b>Copier l'adresse</b> (synchronisation), puis colle-la ici.</li>
+  </ol>
+  <p class="muted" style="font-size:12px">Ton planning se met ensuite à jour tout seul toutes les 30 minutes (cours ajoutés, déplacés, annulés).</p>`;
+async function edtSync(silent=false){
+  if (!S.edt?.url) return;
+  try {
+    const ev = await efap.edt.sync(S.edt.url);
+    S.edt.events = ev; S.edt.lastSync = Date.now(); S.edt.erreur = null; save(); render();
+    if (!silent) toast(`Emploi du temps synchronisé ✓ (${ev.length} cours)`);
+  } catch(e){ S.edt.erreur = cleanErr(e); save(); if (!silent) toast('Synchronisation impossible : ' + cleanErr(e)); }
+}
+async function edtSave(url){
+  url = (url||'').trim(); if (!url) return toast('Colle d\u2019abord ton lien iCal');
+  S.edt = {url, events:[], lastSync:null}; save(); toast('Synchronisation de ton emploi du temps…');
+  await edtSync(false);
+}
+function edtRemove(){ S.edt = {url:'', events:[]}; save(); render(); toast('Emploi du temps retiré'); }
+
+/* ---------- Mises à jour de l'application ---------- */
+let UPD = null;
+efap.app.onUpdate(info => { UPD = info; render(); });
+function updateBanner(){
+  if (!UPD) return '';
+  if (UPD.etat === 'telechargement') return `<div class="banner"><div>⬇️ Téléchargement de la version ${esc(UPD.version)} en arrière-plan…</div></div>`;
+  if (UPD.etat === 'pret') return `<div class="banner"><div>✨ <b>Version ${esc(UPD.version)} prête.</b> Elle s'installera au prochain lancement, ou maintenant :</div><button class="btn sm" onclick="efap.app.installUpdate()">Redémarrer et mettre à jour</button></div>`;
+  if (UPD.etat === 'manuel') return `<div class="banner"><div>✨ <b>Nouvelle version ${esc(UPD.version)} disponible.</b></div><button class="btn sm" onclick="efap.app.openExternal('${esc(UPD.url)}')">Télécharger</button></div>`;
+  return '';
 }
 
 /* ---------- Rappels d'échéances (notifications système) ---------- */
@@ -859,7 +919,7 @@ document.addEventListener('keydown', e => {
   try { S = await efap.data.load(); } catch(e){ S = null; }
   if (!S || !S.courses) S = freshData();
   S.courses.forEach(c => { c.dossier = c.dossier || c.nom; c.docs = c.docs || []; });
-  ensureMs();
+  ensureMs(); S.edt = S.edt || {url:'', events:[]};
   APP = await efap.app.info();
   await refreshAllDocs();
   render(); save();
@@ -868,6 +928,7 @@ document.addEventListener('keydown', e => {
   // Synchronisation silencieuse d'Outlook au démarrage puis toutes les 15 minutes
   const silent = () => { if (S.ms.connected) msSync(false).catch(e => console.warn('Sync Outlook :', e.message)); };
   silent(); setInterval(silent, 15*60*1000);
+  edtSync(true); setInterval(() => edtSync(true), 30*60*1000);
   // Revenir sur l'appli → rafraîchir les fichiers (ajoutés depuis l'explorateur)
   window.addEventListener('focus', async () => { if (current === 'cours'){ await refreshAllDocs(); render(); } });
 })();

@@ -1,7 +1,7 @@
 {
   "name": "efap-espace-alternant",
   "productName": "EFAP Espace Alternant",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Tableau de bord de l'alternant EFAP : cours, planning, devoirs, notes, mails Outlook, entreprise.",
   "main": "main.js",
   "author": "Étudiant EFAP",

@@ -111,12 +111,45 @@ app.whenReady().then(async () => {
   await fsp.mkdir(coursRoot(), { recursive: true });
   createWindow();
   createTray();
-  // Mises à jour automatiques depuis GitHub Releases (uniquement dans l'app installée)
-  if (app.isPackaged) {
-    autoUpdater.checkForUpdatesAndNotify().catch(() => {});
-    setInterval(() => autoUpdater.checkForUpdatesAndNotify().catch(() => {}), 6 * 60 * 60 * 1000);
-  }
+  setupUpdates();
 });
+
+/* ---------------- Mises à jour ----------------
+   Windows : téléchargement automatique en arrière-plan, installée au prochain redémarrage de l'app.
+   Mac : Apple exige une app signée pour la mise à jour automatique ; en attendant, l'app affiche
+   un bandeau « Nouvelle version disponible » avec un bouton de téléchargement. */
+const REPO = 'maximelecrubier-svg/efap-espace-alternant';
+const DOWNLOAD_PAGE = 'https://maximelecrubier-svg.github.io/efap-espace-alternant/';
+const sendUpdate = (info) => { if (win && !win.isDestroyed()) win.webContents.send('update', info); };
+const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i]||0) !== (y[i]||0)) return (x[i]||0) > (y[i]||0); } return false; };
+async function checkLatestManually() {
+  try {
+    const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { 'User-Agent': 'efap-espace-alternant' } });
+    if (!r.ok) return;
+    const v = (await r.json()).tag_name.replace(/^v/, '');
+    if (newer(v, app.getVersion())) sendUpdate({ etat: 'manuel', version: v, url: DOWNLOAD_PAGE });
+  } catch { /* hors ligne */ }
+}
+function setupUpdates() {
+  if (!app.isPackaged) return;
+  if (process.platform === 'darwin') {
+    checkLatestManually();
+    setInterval(checkLatestManually, 3 * 60 * 60 * 1000);
+    return;
+  }
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on('update-available', (i) => sendUpdate({ etat: 'telechargement', version: i.version }));
+  autoUpdater.on('update-downloaded', (i) => {
+    sendUpdate({ etat: 'pret', version: i.version });
+    new Notification({ title: 'EFAP Espace Alternant', body: `La version ${i.version} est prête. Elle s'installera au prochain lancement.`, icon: path.join(__dirname, 'build', 'icon.png') }).show();
+  });
+  autoUpdater.on('error', () => checkLatestManually());
+  const check = () => autoUpdater.checkForUpdates().catch(() => checkLatestManually());
+  check();
+  setInterval(check, 3 * 60 * 60 * 1000);
+}
+ipcMain.handle('app:installUpdate', () => { quitting = true; autoUpdater.quitAndInstall(false, true); });
 
 /* ---------------- Données ---------------- */
 ipcMain.handle('data:load', () => readJSON(DATA_FILE, null));
@@ -332,3 +365,52 @@ ipcMain.handle('ms:logout', async () => {
 });
 
 ipcMain.handle('open:external', (_e, url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); });
+
+/* ---------------- Emploi du temps (Pronote Campus, Hyperplanning, ADE… via lien iCal) ---------------- */
+function parseICS(txt) {
+  const lines = txt.replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '').split(/\r?\n/);
+  const out = []; let ev = null;
+  const unesc = (v) => v.replace(/\\n/gi, '\n').replace(/\\,/g, ',').replace(/\;/g, ';').replace(/\\\\/g, '\\');
+  const toDate = (val, params) => {
+    const m = val.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/);
+    if (!m) return null;
+    const [, Y, M, D, h, mi, se, z] = m;
+    if (!h) return { iso: new Date(+Y, +M - 1, +D).toISOString(), allDay: true };
+    if (z) return { iso: new Date(Date.UTC(+Y, +M - 1, +D, +h, +mi, +(se || 0))).toISOString(), allDay: false };
+    // Heure locale (TZID=Europe/Paris ou flottante) : interprétée dans le fuseau de l'ordinateur
+    return { iso: new Date(+Y, +M - 1, +D, +h, +mi, +(se || 0)).toISOString(), allDay: false };
+  };
+  for (const line of lines) {
+    if (line === 'BEGIN:VEVENT') { ev = {}; continue; }
+    if (line === 'END:VEVENT') { if (ev && ev.debut) out.push(ev); ev = null; continue; }
+    if (!ev) continue;
+    const i = line.indexOf(':'); if (i < 0) continue;
+    const [name, ...params] = line.slice(0, i).split(';');
+    const val = line.slice(i + 1);
+    switch (name.toUpperCase()) {
+      case 'SUMMARY': ev.titre = unesc(val).trim(); break;
+      case 'LOCATION': ev.lieu = unesc(val).trim(); break;
+      case 'DESCRIPTION': ev.desc = unesc(val).trim().slice(0, 500); break;
+      case 'UID': ev.uid = val; break;
+      case 'STATUS': ev.statut = val; break;
+      case 'DTSTART': { const d = toDate(val, params); if (d) { ev.debut = d.iso; ev.allDay = d.allDay; } break; }
+      case 'DTEND': { const d = toDate(val, params); if (d) ev.fin = d.iso; break; }
+    }
+  }
+  return out.filter((e) => e.statut !== 'CANCELLED').map((e) => ({ ...e, fin: e.fin || e.debut, titre: e.titre || 'Cours' }));
+}
+
+ipcMain.handle('edt:sync', async (_e, url) => {
+  let u = String(url || '').trim().replace(/^webcal:\/\//i, 'https://');
+  if (!/^https:\/\//i.test(u)) throw new Error('Le lien doit commencer par https:// ou webcal://');
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 20000);
+  try {
+    const r = await fetch(u, { signal: ctrl.signal, headers: { 'User-Agent': 'efap-espace-alternant' } });
+    if (!r.ok) throw new Error(`Le serveur a répondu ${r.status}`);
+    const txt = await r.text();
+    if (!txt.includes('BEGIN:VCALENDAR')) throw new Error('Ce lien ne renvoie pas un agenda iCal');
+    const from = Date.now() - 14 * 86400000, to = Date.now() + 180 * 86400000;
+    return parseICS(txt).filter((e) => { const d = Date.parse(e.debut); return d >= from && d <= to; })
+      .sort((a, b) => a.debut.localeCompare(b.debut)).slice(0, 2000);
+  } finally { clearTimeout(t); }
+});

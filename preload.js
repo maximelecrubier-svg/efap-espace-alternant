@@ -26,6 +26,11 @@ contextBridge.exposeInMainWorld('efap', {
     chooseFolder: () => call('app:chooseFolder'),
     notify: (titre, corps) => call('app:notify', { titre, corps }),
     openExternal: (url) => call('open:external', url),
+    installUpdate: () => call('app:installUpdate'),
+    onUpdate: (cb) => ipcRenderer.on('update', (_e, info) => cb(info)),
+  },
+  edt: {
+    sync: (url) => call('edt:sync', url),
   },
   ms: {
     sync: (interactive) => call('ms:sync', { interactive }),

@@ -78,10 +78,23 @@ https://maximelecrubier-svg.github.io/efap-espace-alternant/
 
 ## Publier une mise à jour
 
-1. Change `"version"` dans `package.json` (par exemple `1.0.1`).
-2. `git commit -am "1.0.1" && git push` (la publication démarre toute seule)
+1. Modifie le code (ou demande à Claude de le faire).
+2. Augmente `"version"` dans `package.json` (par exemple `1.0.1` puis `1.0.2`).
+3. `git commit -am "1.0.2" && git push`
 
-Les applications déjà installées chez les étudiants se mettent à jour **toutes seules**.
+GitHub reconstruit et publie les installateurs tout seul, en 3 à 5 minutes. Ensuite :
+- **Windows** : l'app télécharge la mise à jour en arrière-plan et l'installe au prochain lancement
+  (un bandeau propose aussi « Redémarrer et mettre à jour »).
+- **Mac** : un bandeau « Nouvelle version disponible » apparaît, avec un bouton de téléchargement.
+  La mise à jour 100 % automatique sur Mac demande une app signée (compte Apple Developer, 99 $ par an).
+
+## Emploi du temps (Pronote Campus)
+
+Chaque étudiant colle **une fois** son lien iCal personnel (Pronote Campus → Emploi du temps →
+icône iCal → Copier l'adresse), à l'écran de bienvenue ou dans les Réglages. L'app relit ce lien
+toutes les 30 minutes : les cours ajoutés, déplacés ou annulés apparaissent tout seuls.
+Si l'option iCal n'apparaît pas dans Pronote Campus, c'est l'EFAP qui doit l'autoriser
+(profil d'autorisation étudiant → « Récupérer l'emploi du temps au format iCal »).
 
 ## Bon à savoir
 
