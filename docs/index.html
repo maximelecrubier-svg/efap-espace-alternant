@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EFAP · Espace Alternant — Télécharger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--serif:"Bodoni Moda",Didot,Georgia,serif;--sans:"Open Sans","Segoe UI",system-ui,sans-serif;--gris:#8a8a8a;--ligne:#e6e6e6}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--sans);color:#0b0b0b;background:#f6f5f3;line-height:1.5}
+  .hero{background:#000;color:#fff;padding:70px 8vw 80px;display:grid;grid-template-columns:1.1fr 1fr;gap:60px;align-items:center}
+  .hero img{width:100%;max-width:440px}
+  .tag{margin-top:22px;font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--gris);font-weight:600}
+  h1{font-family:var(--serif);font-weight:500;font-size:clamp(34px,4.4vw,56px);line-height:1.08}
+  .hero p{color:#c9c9c9;margin:18px 0 30px;font-size:16px;max-width:520px}
+  .dl{display:inline-flex;align-items:center;gap:12px;background:#fff;color:#000;text-decoration:none;font-weight:700;padding:16px 26px;border-radius:10px;font-size:16px;transition:.15s}
+  .dl:hover{transform:translateY(-2px);box-shadow:0 10px 30px rgba(255,255,255,.15)}
+  .others{margin-top:16px;font-size:13px;color:var(--gris)}
+  .others a{color:#fff}
+  section{padding:70px 8vw}
+  h2{font-size:12px;letter-spacing:.16em;text-transform:uppercase;font-weight:700;margin-bottom:26px}
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+  .step{background:#fff;border:1px solid var(--ligne);border-radius:12px;padding:26px}
+  .num{font-family:var(--serif);font-size:44px;line-height:1}
+  .step h3{font-size:16px;margin:12px 0 6px}
+  .step p{color:#555;font-size:14px}
+  .feat{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--ligne);border:1px solid var(--ligne);border-radius:12px;overflow:hidden}
+  .feat div{background:#fff;padding:22px}
+  .feat b{display:block;margin-bottom:4px}
+  .feat span{color:#666;font-size:13px}
+  .note{background:#fff;border:1px solid var(--ligne);border-radius:12px;padding:22px 26px;font-size:14px;color:#444}
+  .note b{color:#000}
+  footer{padding:30px 8vw 50px;color:var(--gris);font-size:12px}
+  @media(max-width:860px){.hero,.steps{grid-template-columns:1fr}.feat{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="hero">
+  <div>
+    <h1>Ton alternance,<br>organisée en un seul endroit.</h1>
+    <p>Cours, planning école / entreprise, devoirs, notes, mails Outlook et missions : ton tableau de bord se met à jour tout seul dès que tu te connectes avec ton compte EFAP.</p>
+    <a class="dl" id="dl" href="#">Télécharger</a>
+    <div class="others" id="others"></div>
+  </div>
+  <div><img src="logo.png" alt="EFAP — L'école des nouveaux métiers de la communication"><div class="tag">Espace alternant</div></div>
+</div>
+
+<section>
+  <h2>Trois étapes, c'est tout</h2>
+  <div class="steps">
+    <div class="step"><div class="num">1</div><h3>Télécharge</h3><p>Clique sur le bouton ci-dessus. Le fichier d'installation se télécharge.</p></div>
+    <div class="step"><div class="num">2</div><h3>Installe</h3><p>Ouvre le fichier : l'application s'installe et se lance toute seule.</p></div>
+    <div class="step"><div class="num">3</div><h3>Connecte-toi</h3><p>Clique sur « Se connecter avec mon compte EFAP ». Tes mails et ton agenda arrivent automatiquement.</p></div>
+  </div>
+</section>
+
+<section style="padding-top:0">
+  <h2>Ce que tu y trouves</h2>
+  <div class="feat">
+    <div><b>Planning</b><span>Semaines école et entreprise, agenda Outlook</span></div>
+    <div><b>Mes cours</b><span>Tes supports rangés par matière</span></div>
+    <div><b>Devoirs & notes</b><span>Rappels avant chaque rendu, moyennes</span></div>
+    <div><b>Mails</b><span>Ta boîte EFAP, sans ouvrir Outlook</span></div>
+    <div><b>Prise de notes</b><span>Par matière, enregistrées automatiquement</span></div>
+    <div><b>Entreprise</b><span>Missions, tuteur, mémoire, absences</span></div>
+    <div><b>Actualités</b><span>L'école et le secteur de la com'</span></div>
+    <div><b>Mises à jour</b><span>Automatiques, rien à faire</span></div>
+  </div>
+</section>
+
+<section style="padding-top:0">
+  <div class="note">
+    <b>Message de sécurité à l'installation ?</b> C'est normal pour une application étudiante non signée.<br>
+    Sur <b>Windows</b> : clique sur « Informations complémentaires », puis « Exécuter quand même ».<br>
+    Sur <b>Mac</b> : fais un clic droit sur l'application, puis « Ouvrir ».<br><br>
+    Tes données restent sur ton ordinateur. L'application lit tes mails et ton agenda en lecture seule, directement chez Microsoft.
+  </div>
+</section>
+
+<footer>Projet étudiant · EFAP Espace Alternant</footer>
+
+<script>
+  // ⚠️ Remplace par ton pseudo GitHub (le même que dans package.json)
+  const OWNER = 'maximelecrubier-svg', REPO = 'efap-espace-alternant';
+  const base = `https://github.com/${OWNER}/${REPO}/releases/latest/download/`;
+  const L = {
+    win:  {nom:'Windows',               url: base + 'EFAP-Espace-Alternant-Setup.exe'},
+    macA: {nom:'Mac (Apple Silicon)',   url: base + 'EFAP-Espace-Alternant-arm64.dmg'},
+    macI: {nom:'Mac (Intel)',           url: base + 'EFAP-Espace-Alternant-x64.dmg'},
+  };
+  const ua = navigator.userAgent;
+  const k = /Mac/i.test(ua) ? 'macA' : 'win';
+  const dl = document.getElementById('dl');
+  dl.href = L[k].url;
+  dl.innerHTML = `<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 21h16"/></svg> Télécharger pour ${L[k].nom}`;
+  document.getElementById('others').innerHTML = 'Aussi disponible pour : ' +
+    Object.entries(L).filter(([x]) => x !== k).map(([, v]) => `<a href="${v.url}">${v.nom}</a>`).join(' · ');
+</script>
+</body>
+</html>

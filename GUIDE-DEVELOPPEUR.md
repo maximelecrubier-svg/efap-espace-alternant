@@ -1,0 +1,95 @@
+# Guide développeur : mettre l'app en ligne pour les étudiants
+
+Ce guide, c'est pour toi seulement, et tu ne le fais **qu'une fois**.
+Ensuite, pour un étudiant, il n'y a que trois gestes :
+
+> **Lien → Installer → « Se connecter avec mon compte EFAP »**
+
+Durée totale : environ 30 minutes.
+
+---
+
+## Étape 1 · Activer la connexion Microsoft (10 min)
+
+Une seule inscription sert à tous les étudiants.
+
+1. Va sur **https://entra.microsoft.com** avec ton compte EFAP (ou un compte Microsoft 365 développeur).
+2. *Identité → Applications → Inscriptions d'applications → **Nouvelle inscription***
+   - Nom : `EFAP Espace Alternant`
+   - Types de comptes : **Comptes dans un annuaire organisationnel (multilocataire)**
+   - URI de redirection : **Client public/natif (mobile et bureau)** → `http://localhost`
+3. *Autorisations des API → Ajouter → Microsoft Graph → Autorisations déléguées* :
+   `User.Read`, `Mail.Read`, `Calendars.Read`
+4. *Vue d'ensemble* : copie l'**ID d'application (client)**.
+5. Dans `main.js`, remplace la valeur de `CLIENT_ID` :
+   ```js
+   const CLIENT_ID = process.env.EFAP_CLIENT_ID || 'colle-ton-id-ici';
+   ```
+
+> Si tu n'as pas le droit de créer une inscription avec ton compte EFAP, crée un compte gratuit
+> sur https://developer.microsoft.com/microsoft-365/dev-program ou https://azure.microsoft.com/free.
+> L'app restera « multilocataire » et fonctionnera quand même avec les comptes EFAP.
+
+## Étape 2 · Faire valider l'app par l'EFAP (le point clé)
+
+Selon les réglages de l'école, chaque étudiant pourra peut-être accepter lui-même les
+autorisations à sa première connexion. Mais beaucoup d'écoles bloquent ça : l'étudiant voit alors
+« **Approbation de l'administrateur requise** ».
+
+La solution : un administrateur informatique de l'EFAP donne son **accord une seule fois pour toute
+l'école**. Envoie-lui ce lien, en remplaçant `TON_ID` :
+
+```
+https://login.microsoftonline.com/organizations/adminconsent?client_id=TON_ID
+```
+
+Arguments à mettre en avant : lecture seule, aucune donnée stockée sur un serveur (tout reste sur
+le PC de l'étudiant), code consultable sur GitHub, et seulement 3 autorisations standard.
+
+## Étape 3 · Publier les installateurs sur GitHub (10 min)
+
+1. Crée un compte sur https://github.com, puis un dépôt public nommé `efap-espace-alternant`.
+2. Dans `package.json` (section `build.publish`) et dans `docs/index.html` (constante `OWNER`),
+   remplace `maximelecrubier-svg` par ton pseudo.
+3. Envoie le projet :
+   ```bash
+   git init && git add . && git commit -m "Version 1.0.0"
+   git branch -M main
+   git remote add origin https://github.com/maximelecrubier-svg/efap-espace-alternant.git
+   git push -u origin main
+   git tag v1.0.0 && git push --tags
+   ```
+4. GitHub construit automatiquement l'installateur Windows (.exe) et Mac (.dmg) en une dizaine de
+   minutes (onglet *Actions*). Les fichiers apparaissent ensuite dans *Releases*.
+
+## Étape 4 · Le lien à donner aux étudiants (2 min)
+
+Sur GitHub : *Settings → Pages → Source : Deploy from a branch → `main` / dossier `/docs`*.
+
+Ta page de téléchargement est en ligne :
+
+```
+https://maximelecrubier-svg.github.io/efap-espace-alternant/
+```
+
+**C'est ce lien que tu partages.** La page détecte Windows ou Mac et propose le bon fichier.
+
+---
+
+## Publier une mise à jour
+
+1. Change `"version"` dans `package.json` (par exemple `1.0.1`).
+2. `git commit -am "1.0.1" && git tag v1.0.1 && git push && git push --tags`
+
+Les applications déjà installées chez les étudiants se mettent à jour **toutes seules**.
+
+## Bon à savoir
+
+- **Message de sécurité à l'installation** : sans certificat de signature, Windows affiche
+  « Windows a protégé votre ordinateur » et le Mac bloque la première ouverture. La page de
+  téléchargement explique quoi faire. Pour le supprimer : certificat de signature de code Windows
+  (environ 100 à 300 € par an) et compte Apple Developer (99 $ par an). Si l'EFAP adopte le
+  projet, l'école peut les prendre en charge.
+- **Tester en local** : `npm install` puis `npm start`.
+- **Où sont les données d'un étudiant** : `donnees.json` dans le dossier de l'application, et les
+  cours dans `Documents/EFAP Espace Alternant/Cours/`.
